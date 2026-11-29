@@ -1793,7 +1793,7 @@
         <div class="video-container" id="pub-video-container" style="display:none;"></div>
 
         <!-- Premium Real-time Stats Grid Dashboard -->
-        <div class="stats-overview-grid scroll-reveal">
+        <div class="stats-overview-grid scroll-reveal" style="display:none" hidden>
             <div class="stat-badge-card">
                 <div class="stat-num" id="stat-kids">10K+</div>
                 <div class="stat-label" data-i18n="stat_students_label">طفل مستفيد ونشط 🧒</div>
@@ -2542,7 +2542,7 @@
                 footer_slogan: "بيئة تعليمية مبهجة وآمنة لأجل مستقبل أطفالنا ❤️",
                 footer_copyright: "جميع الحقوق محفوظة &copy; 2026 - تم التطوير بواسطة Impact Hub Egypt (ESAIA)",
 
-                hero_badge_text: "🇪🇬 البوابة والشبكة التعليمية المعتمدة رقم 1 للأسرة المصرية والعربية",
+                hero_badge_text: "🇪🇬 منصة تعليمية تفاعلية تربط الحضانة والمعلمة وولي الأمر",
                 hero_cta_parent: "تطبيق ولي الأمر 👨‍👩‍👧",
                 hero_cta_store: "متجر بوسترات وحقائب المناهج 🎒",
                 hero_cta_start: "ابدأ الرحلة الآن مجاناً 🚀",
@@ -2655,7 +2655,7 @@
                 footer_slogan: "A joyful and secure learning environment for our children's future ❤️",
                 footer_copyright: "All rights reserved &copy; 2026 - Developed by Impact Hub Egypt (ESAIA)",
 
-                hero_badge_text: "Official Portal & #1 Accredited Educational Network in Egypt",
+                hero_badge_text: "🇪🇬 An interactive platform connecting nursery, teacher and parent",
                 hero_cta_parent: "Parent App 👨‍👩‍👧",
                 hero_cta_store: "Growth Mindset Store 🎒",
                 hero_cta_start: "Start Journey Free",
@@ -2768,7 +2768,7 @@
                 footer_slogan: "Un environnement d'apprentissage sécurisé et mémorable ❤️",
                 footer_copyright: "Tous droits réservés &copy; 2026 - Développé par Impact Hub Egypt (ESAIA)",
 
-                hero_badge_text: "Portail officiel et réseau éducatif agréé n°1 en Égypte",
+                hero_badge_text: "🇪🇬 Une plateforme interactive reliant crèche, enseignante et parents",
                 hero_cta_parent: "Espace Parents 👨‍👩‍👧",
                 hero_cta_store: "Boutique Kits & Posters 🎒",
                 hero_cta_start: "Commencer Maintenant",
@@ -2881,7 +2881,7 @@
                 footer_slogan: "Eine glückliche und sichere Lernumgebung für die Zukunft unserer Kinder ❤️",
                 footer_copyright: "Alle Rechte vorbehalten &copy; 2026 - Entwickelt von Impact Hub Egypt (ESAIA)",
 
-                hero_badge_text: "Offizielles Portal & das akkreditierte Bildungsnetzwerk Nr. 1 in Ägypten",
+                hero_badge_text: "🇪🇬 Eine interaktive Plattform für Kita, Lehrkraft und Eltern",
                 hero_cta_parent: "Eltern-App 👨‍👩‍👧",
                 hero_cta_store: "Lernkits & Poster 🎒",
                 hero_cta_start: "Jetzt kostenlos starten",
@@ -3156,6 +3156,9 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app, "ai-studio-impacthubsystem-8d8e446d-b85a-48ae-a555-81773397809d");
+
+        const __ihMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+        const __ihAuth = __ihMod.getAuth(app);
 
         // Track global language state
         let activeLang = localStorage.getItem('selected_language') || 'ar';
@@ -3502,6 +3505,13 @@
         const isAdminMode = urlParams.get('adminMode') === 'true';
 
         if (isAdminMode) {
+            // requires a signed-in super admin; otherwise send to the super-admin login
+            try {
+                await new Promise(r => { const un = __ihMod.onAuthStateChanged(__ihAuth, () => { un(); r(); }); });
+                let okAdm = false;
+                if (__ihAuth.currentUser) { const s = await getDoc(doc(db, "users", __ihAuth.currentUser.uid)); okAdm = s.exists() && s.data().role === 'superadmin'; }
+                if (!okAdm) { location.replace('super-admin.html'); throw new Error('not-admin'); }
+            } catch (e) { location.replace('super-admin.html'); throw e; }
             document.getElementById('admin-toolbar').style.display = 'flex';
             
             // Enable in-place editing

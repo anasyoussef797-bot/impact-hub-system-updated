@@ -1766,6 +1766,9 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, arrayUnion, arrayRemove, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
         const firebaseConfig = {
             apiKey: "AIzaSyBQf6KEsbBXnK9AZ3UnKNZGD4z4uIswAZk",
             authDomain: "gen-lang-client-0832408633.firebaseapp.com",
@@ -1777,6 +1780,79 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app, "ai-studio-impacthubsystem-8d8e446d-b85a-48ae-a555-81773397809d");
+
+        // ===== Impact Hub auth bridge (Firebase Auth, per-user accounts) =====
+        const ihAuth = getAuth(app);
+        window.ihAuth = ihAuth;
+        window.ihSignOut = () => signOut(ihAuth);
+        window.ihReady = new Promise(res => { const un = onAuthStateChanged(ihAuth, () => { un(); res(); }); });
+        window.ihEmailFor = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v.replace(/[^0-9a-z]/g, '') + '@users.impacthub.app'; };
+        window.ihRandomPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, x => c[x % c.length]).join(''); };
+        window.ihSignIn = async (idv, pass, roles) => {
+            const cred = await signInWithEmailAndPassword(ihAuth, window.ihEmailFor(idv), pass);
+            const snap = await getDoc(doc(db, "users", cred.user.uid));
+            const p = snap.exists() ? snap.data() : null;
+            if (!p || p.active === false || !roles.includes(p.role)) { await signOut(ihAuth); const e = new Error('role-mismatch'); e.code = 'ih/role-mismatch'; throw e; }
+            return Object.assign({ uid: cred.user.uid }, p);
+        };
+        window.ihCreateAccount = async (idv, pass, profile) => {
+            const sec = initializeApp(firebaseConfig, 'sec' + Date.now());
+            try {
+                const sa = getAuth(sec);
+                const cred = await createUserWithEmailAndPassword(sa, window.ihEmailFor(idv), pass);
+                const uid = cred.user.uid;
+                await signOut(sa);
+                await setDoc(doc(db, "users", uid), Object.assign({ createdAt: Date.now() }, profile));
+                return uid;
+            } finally { try { await deleteApp(sec); } catch (e) {} }
+        };
+        window.ihAuthErr = (err) => (err && (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email')) ? 'bad' : (err && err.code === 'ih/role-mismatch') ? 'role' : 'other';
+
+        // ===== Super-admin gate =====
+        (async () => {
+            await window.ihReady;
+            let ok = false;
+            if (window.ihAuth.currentUser) {
+                try { const s = await getDoc(doc(db, "users", window.ihAuth.currentUser.uid)); ok = s.exists() && s.data().role === 'superadmin' && s.data().active !== false; } catch (e) { ok = false; }
+            }
+            if (ok) { window.__ihSuperOk = true; return; }
+            const ov = document.createElement('div');
+            ov.id = 'ih-gate';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#1F3845;display:flex;align-items:center;justify-content:center;font-family:Cairo,Tajawal,sans-serif;direction:rtl';
+            ov.innerHTML = '<div style="background:#fff;border-radius:18px;padding:28px;width:min(92vw,360px);box-shadow:0 20px 60px rgba(0,0,0,.4)"><h2 style="margin:0 0 6px;color:#1F3845;font-size:20px">دخول الإدارة العليا</h2><p style="margin:0 0 16px;color:#667;font-size:13px">لوحة التحكم المركزية لـ Impact Hub</p><input id="ih-g-email" type="email" placeholder="البريد الإلكتروني" style="width:100%;padding:12px;border:1px solid #ccd;border-radius:10px;margin-bottom:10px;box-sizing:border-box"><input id="ih-g-pass" type="password" placeholder="كلمة المرور" style="width:100%;padding:12px;border:1px solid #ccd;border-radius:10px;margin-bottom:12px;box-sizing:border-box"><button id="ih-g-btn" style="width:100%;padding:12px;border:0;border-radius:10px;background:#305669;color:#fff;font-weight:700;cursor:pointer">دخول</button><div id="ih-g-err" style="color:#b00020;font-size:13px;margin-top:10px;min-height:16px"></div></div>';
+            document.body.appendChild(ov);
+            const go = async () => {
+                const err = document.getElementById('ih-g-err'); err.textContent = '';
+                try { await window.ihSignIn(document.getElementById('ih-g-email').value, document.getElementById('ih-g-pass').value, ['superadmin']); location.reload(); }
+                catch (e) { err.textContent = window.ihAuthErr(e) === 'role' ? 'هذا الحساب غير مصرح له بالدخول.' : 'بيانات الدخول غير صحيحة.'; }
+            };
+            document.getElementById('ih-g-btn').onclick = go;
+            document.getElementById('ih-g-pass').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        })();
+
+        // ===== Legacy accounts migration (old nursery_users with plain passwords) =====
+        window.migrateLegacyUsers = async () => {
+            if (!confirm('سيتم إنشاء حسابات دخول آمنة للمستخدمين القدامى بكلمات مرور جديدة عشوائية، وحذف كلمة المرور القديمة المكشوفة من قاعدة البيانات. متابعة؟')) return;
+            const snap = await getDocs(collection(db, "nursery_users"));
+            const rows = [];
+            for (const d of snap.docs) {
+                const u = d.data();
+                if (u.authUid) continue;
+                const loginId = (u.email && String(u.email).trim()) ? String(u.email).trim() : u.phone;
+                const pass = window.ihRandomPass();
+                try {
+                    const uid = await window.ihCreateAccount(loginId, pass, { role: u.role === 'admin' ? 'admin' : (u.role === 'teacher' ? 'teacher' : 'parent'), nurseryId: u.nurseryId || '', name: u.name || '', userDocId: d.id, active: true });
+                    await updateDoc(doc(db, "nursery_users", d.id), { authUid: uid, password: '' });
+                    rows.push([u.name, u.role, loginId, pass]);
+                } catch (e) { rows.push([u.name, u.role, loginId, 'فشل: ' + (e.code || e.message)]); }
+            }
+            const w = document.createElement('div');
+            w.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;direction:rtl;font-family:Cairo,sans-serif';
+            w.innerHTML = '<div style="background:#fff;padding:20px;border-radius:14px;max-width:92vw;max-height:80vh;overflow:auto"><h3>بيانات الدخول الجديدة (تظهر مرة واحدة فقط، انسخها الآن)</h3><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>الاسم</th><th>الدور</th><th>الدخول</th><th>كلمة المرور</th></tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + String(c).replace(/</g, '&lt;') + '</td>').join('') + '</tr>').join('') + '</table><button style="margin-top:12px;padding:8px 16px" onclick="this.closest(\'div\').parentElement.remove()">إغلاق</button></div>';
+            document.body.appendChild(w);
+        };
+        document.addEventListener('DOMContentLoaded', () => {});
+        (async () => { await window.ihReady; if (window.ihAuth.currentUser) { const b = document.createElement('button'); b.textContent = '🔐 ترحيل الحسابات القديمة'; b.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:9999;padding:8px 12px;border-radius:10px;border:0;background:#305669;color:#fff;font-size:12px;cursor:pointer;opacity:.85'; b.onclick = window.migrateLegacyUsers; document.body.appendChild(b); } })();
         
         let allNurseriesMap = {};
         let allNurseriesDataMap = {};
@@ -2467,18 +2543,27 @@
             });
 
             // 2. Automatically create the nursery administrator user in nursery_users (for isolation)
-            const finalPassword = passwordVal || phone;
-            await addDoc(collection(db, "nursery_users"), {
+            if (passwordVal && passwordVal.length < 6) { alert("كلمة المرور لازم تكون 6 حروف أو أرقام على الأقل."); return; }
+            const finalPassword = passwordVal || window.ihRandomPass();
+            const mgrRef = await addDoc(collection(db, "nursery_users"), {
                 nurseryId: nurseryRef.id,
                 name: admin,
                 phone: phone,
                 email: "",
                 role: "admin",
-                password: finalPassword,
                 createdAt: new Date().getTime()
             });
+            let credMsg = "";
+            try {
+                const uid = await window.ihCreateAccount(phone, finalPassword, { role: "admin", nurseryId: nurseryRef.id, name: admin, userDocId: mgrRef.id, active: true });
+                await updateDoc(doc(db, "nursery_users", mgrRef.id), { authUid: uid });
+                credMsg = "\n🔐 بيانات دخول مدير الحضانة (تظهر مرة واحدة):\nالدخول: " + phone + "\nكلمة المرور: " + finalPassword;
+            } catch (accErr) {
+                console.error(accErr);
+                credMsg = "\n⚠️ تم إنشاء الحضانة لكن تعذر إنشاء حساب المدير (ربما الرقم مستخدم). استخدم زر ترحيل الحسابات.";
+            }
 
-            alert(dict.alert_success_nursery + " 🔐 تم إنشاء حساب مديرة الحضانة المشفر بنجاح!");
+            alert(dict.alert_success_nursery + credMsg);
             
             document.getElementById('n-name').value = ''; 
             document.getElementById('n-admin').value = ''; 

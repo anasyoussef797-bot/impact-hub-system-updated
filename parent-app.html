@@ -963,6 +963,9 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, query, where, arrayUnion, arrayRemove, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
         const firebaseConfig = {
             apiKey: "AIzaSyBQf6KEsbBXnK9AZ3UnKNZGD4z4uIswAZk",
             authDomain: "gen-lang-client-0832408633.firebaseapp.com",
@@ -974,6 +977,33 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app, "ai-studio-impacthubsystem-8d8e446d-b85a-48ae-a555-81773397809d");
+
+        // ===== Impact Hub auth bridge (Firebase Auth, per-user accounts) =====
+        const ihAuth = getAuth(app);
+        window.ihAuth = ihAuth;
+        window.ihSignOut = () => signOut(ihAuth);
+        window.ihReady = new Promise(res => { const un = onAuthStateChanged(ihAuth, () => { un(); res(); }); });
+        window.ihEmailFor = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v.replace(/[^0-9a-z]/g, '') + '@users.impacthub.app'; };
+        window.ihRandomPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, x => c[x % c.length]).join(''); };
+        window.ihSignIn = async (idv, pass, roles) => {
+            const cred = await signInWithEmailAndPassword(ihAuth, window.ihEmailFor(idv), pass);
+            const snap = await getDoc(doc(db, "users", cred.user.uid));
+            const p = snap.exists() ? snap.data() : null;
+            if (!p || p.active === false || !roles.includes(p.role)) { await signOut(ihAuth); const e = new Error('role-mismatch'); e.code = 'ih/role-mismatch'; throw e; }
+            return Object.assign({ uid: cred.user.uid }, p);
+        };
+        window.ihCreateAccount = async (idv, pass, profile) => {
+            const sec = initializeApp(firebaseConfig, 'sec' + Date.now());
+            try {
+                const sa = getAuth(sec);
+                const cred = await createUserWithEmailAndPassword(sa, window.ihEmailFor(idv), pass);
+                const uid = cred.user.uid;
+                await signOut(sa);
+                await setDoc(doc(db, "users", uid), Object.assign({ createdAt: Date.now() }, profile));
+                return uid;
+            } finally { try { await deleteApp(sec); } catch (e) {} }
+        };
+        window.ihAuthErr = (err) => (err && (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email')) ? 'bad' : (err && err.code === 'ih/role-mismatch') ? 'role' : 'other';
 
         const myNurseryId = "Ajyal_AlGhad_ID_001";
         let myParentId = localStorage.getItem('parent_id') || "";
@@ -2864,25 +2894,12 @@
             }
 
             try {
-                // البحث عن ولي أمر بنفس الإيميل أو الهاتف في قاعدة البيانات للربط التلقائي للكاميرات
-                let q = query(collection(db, "nursery_users"), where("email", "==", emailVal), where("role", "==", "parent"));
-                let snap = await getDocs(q);
-                
-                if (snap.empty) {
-                    q = query(collection(db, "nursery_users"), where("phone", "==", emailVal), where("role", "==", "parent"));
-                    snap = await getDocs(q);
-                }
-                
+                const prof = await window.ihSignIn(emailVal, passVal, ['parent']);
+                const userDocSnap = prof.userDocId ? await getDoc(doc(db, "nursery_users", prof.userDocId)) : null;
+                const snap = { empty: !userDocSnap || !userDocSnap.exists(), docs: [userDocSnap] };
                 if (!snap.empty) {
                     const userDoc = snap.docs[0];
                     const userData = userDoc.data();
-                    
-                    // التحقق من كلمة المرور
-                    const storedPassword = userData.password || userData.phone;
-                    if (storedPassword !== passVal) {
-                        alert(currentLang === 'ar' ? '❌ كلمة المرور غير صحيحة!' : '❌ Password is incorrect!');
-                        return;
-                    }
 
                     localStorage.setItem('parent_id', userDoc.id);
                     localStorage.setItem('parent_display_name', userData.name || "ولي أمر");
@@ -2907,7 +2924,10 @@
                 }
             } catch (err) {
                 console.error("Error logging in:", err);
-                alert(currentLang === 'ar' ? 'حدث خطأ أثناء تسجيل الدخول.' : 'An error occurred during login.');
+                const k = window.ihAuthErr(err);
+                if (k === 'bad') alert(currentLang === 'ar' ? '❌ بيانات الدخول غير صحيحة!' : '❌ Incorrect login details!');
+                else if (k === 'role') alert(currentLang === 'ar' ? '❌ هذا الحساب غير مسجل بالمنصة كولي أمر!' : '❌ This account is not registered as a parent!');
+                else alert(currentLang === 'ar' ? 'حدث خطأ أثناء تسجيل الدخول.' : 'An error occurred during login.');
                 return;
             }
 
@@ -2928,6 +2948,7 @@
             const currentLang = localStorage.getItem('selected_language') || 'ar';
             const dict = parentTranslations[currentLang] || parentTranslations.ar;
             alert(dict.logout_alert);
+            try { window.ihSignOut(); } catch (e) {}
             localStorage.removeItem('parent_id');
             localStorage.removeItem('parent_display_name');
             localStorage.removeItem('parent_phone_number');
@@ -3188,7 +3209,11 @@
             const isFrozen = await window.checkNurseryStatus();
             if (isFrozen) return;
 
-            window.myParentId = localStorage.getItem('parent_id') || "";
+            await window.ihReady;
+            if (!window.ihAuth.currentUser) {
+                ['parent_id','parent_display_name','parent_phone_number','parent_nurseryId'].forEach(k => localStorage.removeItem(k));
+            }
+            window.myParentId = window.ihAuth.currentUser ? (localStorage.getItem('parent_id') || "") : "";
             myParentId = window.myParentId;
 
             if (!myParentId) {

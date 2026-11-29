@@ -1145,6 +1145,9 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, query, where, onSnapshot, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
         const firebaseConfig = {
             apiKey: "AIzaSyBQf6KEsbBXnK9AZ3UnKNZGD4z4uIswAZk",
             authDomain: "gen-lang-client-0832408633.firebaseapp.com",
@@ -1156,6 +1159,33 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app, "ai-studio-impacthubsystem-8d8e446d-b85a-48ae-a555-81773397809d");
+
+        // ===== Impact Hub auth bridge (Firebase Auth, per-user accounts) =====
+        const ihAuth = getAuth(app);
+        window.ihAuth = ihAuth;
+        window.ihSignOut = () => signOut(ihAuth);
+        window.ihReady = new Promise(res => { const un = onAuthStateChanged(ihAuth, () => { un(); res(); }); });
+        window.ihEmailFor = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v.replace(/[^0-9a-z]/g, '') + '@users.impacthub.app'; };
+        window.ihRandomPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, x => c[x % c.length]).join(''); };
+        window.ihSignIn = async (idv, pass, roles) => {
+            const cred = await signInWithEmailAndPassword(ihAuth, window.ihEmailFor(idv), pass);
+            const snap = await getDoc(doc(db, "users", cred.user.uid));
+            const p = snap.exists() ? snap.data() : null;
+            if (!p || p.active === false || !roles.includes(p.role)) { await signOut(ihAuth); const e = new Error('role-mismatch'); e.code = 'ih/role-mismatch'; throw e; }
+            return Object.assign({ uid: cred.user.uid }, p);
+        };
+        window.ihCreateAccount = async (idv, pass, profile) => {
+            const sec = initializeApp(firebaseConfig, 'sec' + Date.now());
+            try {
+                const sa = getAuth(sec);
+                const cred = await createUserWithEmailAndPassword(sa, window.ihEmailFor(idv), pass);
+                const uid = cred.user.uid;
+                await signOut(sa);
+                await setDoc(doc(db, "users", uid), Object.assign({ createdAt: Date.now() }, profile));
+                return uid;
+            } finally { try { await deleteApp(sec); } catch (e) {} }
+        };
+        window.ihAuthErr = (err) => (err && (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email')) ? 'bad' : (err && err.code === 'ih/role-mismatch') ? 'role' : 'other';
         let myNurseryId = localStorage.getItem('nursery_admin_nurseryId') || "";
         let myManagerId = localStorage.getItem('nursery_admin_userId') || "";
         let myName = localStorage.getItem('nursery_admin_name') || "مديرة الحضانة";
@@ -1848,19 +1878,27 @@
             }
 
             try {
-                const finalPassword = passwordVal || phone;
-                await addDoc(collection(db, "nursery_users"), {
+                if (passwordVal && passwordVal.length < 6) { alert("كلمة المرور لازم تكون 6 حروف أو أرقام على الأقل."); return; }
+                const finalPassword = passwordVal || window.ihRandomPass();
+                const loginId = (email && email.trim()) ? email.trim() : phone;
+                const userRef = await addDoc(collection(db, "nursery_users"), {
                     nurseryId: myNurseryId,
                     name: name,
                     phone: phone,
                     email: email,
                     role: role,
-                    password: finalPassword,
                     assignedCameras: assignedCameras,
                     createdAt: new Date().getTime()
                 });
+                try {
+                    const uid = await window.ihCreateAccount(loginId, finalPassword, { role: role, nurseryId: myNurseryId, name: name, userDocId: userRef.id, active: true });
+                    await updateDoc(doc(db, "nursery_users", userRef.id), { authUid: uid });
+                } catch (accErr) {
+                    try { await deleteDoc(doc(db, "nursery_users", userRef.id)); } catch (e2) {}
+                    throw accErr;
+                }
 
-                alert(dict.alert_success_create + " 🔐 تم حفظ الحساب بكلمة مرور آمنة!");
+                alert(dict.alert_success_create + "\n🔐 بيانات الدخول (تظهر مرة واحدة، سلّمها للمستخدم):\nالدخول: " + loginId + "\nكلمة المرور: " + finalPassword);
                 document.getElementById('new-user-name').value = '';
                 document.getElementById('new-user-phone').value = '';
                 document.getElementById('new-user-email').value = '';
@@ -2918,6 +2956,8 @@
 
         // تحميل اللغة المفضلة تلقائياً وبدء التطبيق
         const initManagerApp = async () => {
+            await window.ihReady;
+            if (!window.ihAuth.currentUser) { myNurseryId = ""; myManagerId = ""; ['nursery_admin_nurseryId','nursery_admin_userId','nursery_admin_name'].forEach(k => localStorage.removeItem(k)); }
             if (!myNurseryId) {
                 document.getElementById('login-screen').style.display = 'flex';
                 document.querySelector('.app-container').style.display = 'none';
@@ -3022,6 +3062,7 @@
 
         window.doLogout = () => {
             if (!confirm("هل أنت متأكد من رغبتك في تسجيل الخروج؟")) return;
+            try { window.ihSignOut(); } catch (e) {}
             localStorage.removeItem('nursery_admin_nurseryId');
             localStorage.removeItem('nursery_admin_userId');
             localStorage.removeItem('nursery_admin_name');
@@ -3046,48 +3087,12 @@
             }
 
             try {
-                // Search nursery_users for admin role
-                let q = query(collection(db, "nursery_users"), where("role", "==", "admin"), where("phone", "==", phoneVal));
-                let snap = await getDocs(q);
-
-                if (snap.empty) {
-                    q = query(collection(db, "nursery_users"), where("role", "==", "admin"), where("email", "==", phoneVal));
-                    snap = await getDocs(q);
-                }
-
+                const prof = await window.ihSignIn(phoneVal, passVal, ['admin']);
                 let loggedInUser = null;
-                if (!snap.empty) {
-                    const docSnap = snap.docs[0];
-                    const data = docSnap.data();
-                    const password = data.password || data.phone; // fallback
-                    if (password === passVal) {
-                        loggedInUser = {
-                            userId: docSnap.id,
-                            nurseryId: data.nurseryId,
-                            name: data.name || "مديرة الحضانة"
-                        };
-                    } else {
-                        alert("❌ كلمة المرور غير صحيحة!");
-                        return;
-                    }
-                } else {
-                    // Fallback to checking nurseries directly (for backward compatibility / fallback admin account)
-                    let qNurs = query(collection(db, "nurseries"), where("phone", "==", phoneVal));
-                    let snapNurs = await getDocs(qNurs);
-                    if (!snapNurs.empty) {
-                        const docNurs = snapNurs.docs[0];
-                        const dataNurs = docNurs.data();
-                        if (phoneVal === passVal) {
-                            loggedInUser = {
-                                userId: "manager_" + docNurs.id,
-                                nurseryId: docNurs.id,
-                                name: dataNurs.admin || "مديرة الحضانة"
-                            };
-                        } else {
-                            alert("❌ كلمة المرور غير صحيحة!");
-                            return;
-                        }
-                    }
+                const uSnap = prof.userDocId ? await getDoc(doc(db, "nursery_users", prof.userDocId)) : null;
+                if (uSnap && uSnap.exists()) {
+                    const data = uSnap.data();
+                    loggedInUser = { userId: uSnap.id, nurseryId: data.nurseryId, name: data.name || "مديرة الحضانة" };
                 }
 
                 if (loggedInUser) {
@@ -3112,7 +3117,10 @@
                 }
             } catch (err) {
                 console.error("Login error:", err);
-                alert("حدث خطأ أثناء محاولة تسجيل الدخول.");
+                const k = window.ihAuthErr(err);
+                if (k === 'bad') alert("❌ بيانات الدخول غير صحيحة!");
+                else if (k === 'role') alert("❌ الحساب غير مسجل كمدير حضانة!");
+                else alert("حدث خطأ أثناء محاولة تسجيل الدخول.");
             }
         };
 
