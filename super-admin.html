@@ -5576,7 +5576,7 @@
             // Free Jitsi Meet room (no API key), random hard-to-guess name
             const __rn = Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('');
             roomName = `ImpactHub-Network-${__rn}`;
-            roomUrl = `https://meet.ffmuc.net/${roomName}`;
+            roomUrl = `https://meet.jit.si/${roomName}`;
             guestUrl = roomUrl;
             hostUrl = `${roomUrl}#config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false`;
 

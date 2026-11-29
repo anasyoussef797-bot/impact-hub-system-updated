@@ -2593,7 +2593,7 @@
                 }
 
                 const roomName = `ImpactHub_${studentSelect.value}_${Date.now()}`;
-                const roomUrl = `https://meet.ffmuc.net/${roomName}`;
+                const roomUrl = `https://meet.jit.si/${roomName}`;
 
                 // Register or update session as waiting in Firestore
                 if (activeClassDocId) {
@@ -2653,7 +2653,7 @@
             // Free Jitsi Meet room (no API key). Random, hard-to-guess room name.
             const __rn = Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('');
             let roomName = `ImpactHub-${__rn}`;
-            let roomUrl = `https://meet.ffmuc.net/${roomName}`;
+            let roomUrl = `https://meet.jit.si/${roomName}`;
             
             simLink.href = roomUrl;
 
