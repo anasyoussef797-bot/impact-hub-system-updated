@@ -1474,7 +1474,7 @@
                         </div>
                         <h3 style="font-size: 17px; font-weight: 900; color: var(--text-dark); margin-bottom: 8px;">لا يوجد اجتماع مركزي نشط حالياً</h3>
                         <p style="font-size: 13px; color: var(--text-gray); max-width: 520px; margin: 0 auto 20px auto; line-height: 1.6;">
-                            عند الضغط على زر "بدء اجتماع مركزي للشبكة"، سيتم فوراً إنشاء غرفة Daily.co وتوليد رمز المضيف الحصري لك، وسيصل تنبيه فوري عائم لكافة معلمات ومديرات الحضانات للدخول كمشاركين.
+                            عند الضغط على زر "بدء اجتماع مركزي للشبكة"، سيتم فوراً إنشاء غرفة Jitsi وتوليد رمز المضيف الحصري لك، وسيصل تنبيه فوري عائم لكافة معلمات ومديرات الحضانات للدخول كمشاركين.
                         </p>
                     </div>
                 </div>
@@ -5484,7 +5484,7 @@
             input.value = '';
         };
 
-        // ================== Network-wide Staff Meetings (Daily.co + Firestore) ==================
+        // ================== Network-wide Staff Meetings (Jitsi + Firestore) ==================
         window.currentNetworkMeetingState = null;
 
         window.listenToNetworkMeetingState = () => {
@@ -5573,99 +5573,12 @@
             let hostUrl = '';
             let guestUrl = '';
             let roomName = `network-meeting-${Date.now()}`;
-            let apiSuccess = false;
-
-            try {
-                // 1. Try server endpoint first
-                const response = await fetch('/api/create-network-meeting', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        title: 'الاجتماع المركزي الدوري لإدارة شبكة إمباكت هب',
-                        hostName: 'السوبر أدمن 👑'
-                    })
-                }).catch(err => {
-                    console.warn("Server API fetch skipped/failed:", err);
-                    return null;
-                });
-
-                if (response && response.ok) {
-                    const result = await response.json();
-                    roomUrl = result.roomUrl;
-                    hostUrl = result.hostUrl || result.roomUrl;
-                    guestUrl = result.guestUrl || result.roomUrl;
-                    roomName = result.roomName || roomName;
-                    apiSuccess = true;
-                }
-            } catch (netErr) {
-                console.warn("Backend API unavailable, using resilient direct room setup:", netErr);
-            }
-
-            // 2. Resilient Direct Fallback (Guaranteed to work even on static hosts or Vercel 404)
-            if (!apiSuccess || !roomUrl) {
-                try {
-                    const apiKey = '023158a9157dfeb9a9b37c3766761c48e294800e1693a34be95c67960f3fcda1';
-                    const dailyRes = await fetch('https://api.daily.co/v1/rooms', {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${apiKey}`,
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            name: roomName,
-                            properties: {
-                                enable_chat: true,
-                                enable_screenshare: true,
-                                start_video_off: false,
-                                start_audio_off: false,
-                                exp: Math.round(Date.now() / 1000) + 86400
-                            }
-                        })
-                    });
-
-                    if (dailyRes.ok) {
-                        const dailyData = await dailyRes.json();
-                        roomUrl = dailyData.url;
-                        guestUrl = dailyData.url;
-
-                        // Try token for host
-                        try {
-                            const tokenRes = await fetch('https://api.daily.co/v1/meeting-tokens', {
-                                method: 'POST',
-                                headers: {
-                                    'Authorization': `Bearer ${apiKey}`,
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify({
-                                    properties: {
-                                        room_name: dailyData.name || roomName,
-                                        is_owner: true,
-                                        user_name: 'Super Admin (المضيف العام)',
-                                        enable_screenshare: true,
-                                        exp: Math.round(Date.now() / 1000) + 86400
-                                    }
-                                })
-                            });
-                            if (tokenRes.ok) {
-                                const tokenData = await tokenRes.json();
-                                hostUrl = `${roomUrl}?t=${tokenData.token}`;
-                            } else {
-                                hostUrl = roomUrl;
-                            }
-                        } catch (tokErr) {
-                            hostUrl = roomUrl;
-                        }
-                    } else {
-                        throw new Error("Daily API direct call unavailable");
-                    }
-                } catch (fallbackErr) {
-                    console.info("Using high-performance WebRTC fallback room:", fallbackErr.message);
-                    const fallbackRoom = `ImpactHub-CentralMeeting-${Date.now()}`;
-                    roomUrl = `https://meet.ffmuc.net/${fallbackRoom}`;
-                    guestUrl = roomUrl;
-                    hostUrl = `${roomUrl}#config.prejoinConfig.enabled=false`;
-                }
-            }
+            // Free Jitsi Meet room (no API key), random hard-to-guess name
+            const __rn = Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('');
+            roomName = `ImpactHub-Network-${__rn}`;
+            roomUrl = `https://meet.ffmuc.net/${roomName}`;
+            guestUrl = roomUrl;
+            hostUrl = `${roomUrl}#config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false`;
 
             try {
                 // Update Firestore document global_settings/network_meeting to active
@@ -5713,15 +5626,6 @@
                     endedAt: Date.now(),
                     updatedAt: Date.now()
                 }, { merge: true });
-
-                // 2. Call backend cleanup
-                if (roomName) {
-                    await fetch('/api/end-network-meeting', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ roomName })
-                    }).catch(e => console.warn("End meeting API warning:", e));
-                }
 
                 alert("✅ تم إنهاء الاجتماع المركزي وإغلاق الغرفة بنجاح.");
             } catch (err) {

@@ -32,7 +32,6 @@
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     </noscript>
-    <script src="https://unpkg.com/@daily-co/daily-js" defer></script>
     <style>
         :root {
             /* Color Hunt Palette: b7e5cd8abeb9305669c1785a */
@@ -1009,7 +1008,6 @@
         let myParentId = localStorage.getItem('parent_id') || "";
         let myParentName = localStorage.getItem('parent_display_name') || "";
 
-        window.dailyCallFrame = null;
         let cart = [];
         let chatUnsubscribe = null;
 
@@ -2157,31 +2155,10 @@
                 simLink.href = activeRoomUrl;
             }
 
-            // Integrate Daily.co Prebuilt inside the container
-            try {
-                if (activeRoomUrl.includes('daily.co')) {
-                    window.dailyCallFrame = window.DailyIframe.createFrame(container, {
-                        iframeStyle: {
-                            width: '100%',
-                            height: '350px',
-                            border: 'none',
-                            borderRadius: '16px'
-                        },
-                        showLeaveButton: false
-                    });
-                    
-                    await window.dailyCallFrame.join({ 
-                        url: activeRoomUrl,
-                        userName: myParentName
-                    });
-                } else {
-                    throw new Error("Non-Daily room URL, using iframe fallback");
-                }
-            } catch (err) {
-                console.error("Error creating Daily Prebuilt CallFrame. Creating direct iframe fallback:", err);
-                container.innerHTML = `
-                    <iframe src="${activeRoomUrl}" allow="camera; microphone; display-capture" style="width:100%; height:350px; border:none; border-radius:16px;"></iframe>
-                `;
+            // Embed the Jitsi room
+            {
+                const embedUrl = activeRoomUrl + (activeRoomUrl.includes('#') ? '&' : '#') + 'config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&userInfo.displayName=' + encodeURIComponent('"' + (myParentName || 'Parent') + '"');
+                container.innerHTML = `<iframe src="${embedUrl}" allow="camera; microphone; display-capture; fullscreen" style="width:100%; height:350px; border:none; border-radius:16px;"></iframe>`;
             }
 
             // Listen to this specific room's status for remote termination
@@ -2204,13 +2181,6 @@
         };
 
         window.leaveLiveClass = () => {
-            if(window.dailyCallFrame) { 
-                try {
-                    window.dailyCallFrame.leave(); 
-                    window.dailyCallFrame.destroy(); 
-                } catch(e) {}
-                window.dailyCallFrame = null; 
-            }
             if(activeRoomListener) { activeRoomListener(); activeRoomListener = null; }
             const container = document.getElementById('daily-student-container');
             if (container) {

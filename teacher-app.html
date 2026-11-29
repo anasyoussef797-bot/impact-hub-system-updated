@@ -31,7 +31,6 @@
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     </noscript>
-    <script src="https://unpkg.com/@daily-co/daily-js" defer></script>
     <style>
         :root {
             /* Color Hunt Palette: b7e5cd8abeb9305669c1785a */
@@ -1542,7 +1541,6 @@
         let myNurseryId = localStorage.getItem('teacher_nurseryId') || "";
         let myName = localStorage.getItem('teacher_name') || "";
 
-        window.dailyCallFrame = null;
         let activeChatUserId = null;
         let chatUnsubscribe = null;
 
@@ -2652,21 +2650,10 @@
             simBox.style.display = 'block';
             document.getElementById('btn-end-class').style.display = 'inline-flex';
             
-            // Create Daily.co room securely via server API
-            let roomUrl = "";
-            let roomName = "";
-            
-            try {
-                const apiRes = await fetch('/api/create-daily-room', { method: 'POST' });
-                const apiData = await apiRes.json();
-                if (apiData.error) throw new Error(apiData.error);
-                roomUrl = apiData.url;
-                roomName = apiData.name;
-            } catch (err) {
-                console.error("Failed to securely create Daily.co room via API. Falling back to dynamic Jitsi Meet room URL:", err);
-                roomName = `ImpactHub_${studentSelect.value}_${Date.now()}`;
-                roomUrl = `https://meet.ffmuc.net/${roomName}`;
-            }
+            // Free Jitsi Meet room (no API key). Random, hard-to-guess room name.
+            const __rn = Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('');
+            let roomName = `ImpactHub-${__rn}`;
+            let roomUrl = `https://meet.ffmuc.net/${roomName}`;
             
             simLink.href = roomUrl;
 
@@ -2710,31 +2697,10 @@
             // Update UI status badge to active
             window.updateTeacherClassBadge('active');
 
-            // Integrate Daily.co Prebuilt inside the iframe container using the official daily-js SDK
-            try {
-                if (roomUrl.includes('daily.co')) {
-                    window.dailyCallFrame = window.DailyIframe.createFrame(container, {
-                        iframeStyle: {
-                            width: '100%',
-                            height: '500px',
-                            border: 'none',
-                            borderRadius: '20px'
-                        },
-                        showLeaveButton: true
-                    });
-                    
-                    await window.dailyCallFrame.join({ 
-                        url: roomUrl,
-                        userName: myName
-                    });
-                } else {
-                    throw new Error("Non-Daily room URL, using iframe fallback");
-                }
-            } catch (iframeErr) {
-                console.error("Error embedding Daily Prebuilt CallFrame. Creating direct iframe element as robust fallback:", iframeErr);
-                container.innerHTML = `
-                    <iframe src="${roomUrl}" allow="camera; microphone; display-capture" style="width:100%; height:500px; border:none; border-radius:20px;"></iframe>
-                `;
+            // Embed the Jitsi room
+            {
+                const embedUrl = roomUrl + '#config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&userInfo.displayName=' + encodeURIComponent('"' + (myName || 'Teacher') + '"');
+                container.innerHTML = `<iframe src="${embedUrl}" allow="camera; microphone; display-capture; fullscreen" style="width:100%; height:500px; border:none; border-radius:20px;"></iframe>`;
             }
 
             // 3. مستمع التغييرات في الحصة المباشرة لإنهاءها فوراً من قبل المديرة
