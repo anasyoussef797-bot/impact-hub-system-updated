@@ -3197,24 +3197,11 @@
                 const qSlots = query(collection(db, "teacher_availability"), where("teacherId", "==", teacherId));
                 const snapSlots = await getDocs(qSlots);
 
-                // Fetch bookings
-                const qBookings1 = query(collection(db, "booked_classes"), where("teacherId", "==", teacherId));
-                const qBookings2 = query(collection(db, "landing_bookings"), where("teacherId", "==", teacherId));
-                const [snapB1, snapB2] = await Promise.all([getDocs(qBookings1), getDocs(qBookings2)]);
-
-                const activeBookings = new Set();
-                snapB1.forEach(doc => {
-                    const data = doc.data();
-                    if (data.status !== 'cancelled') {
-                        activeBookings.add(`${data.date}_${data.time}`);
-                    }
-                });
-                snapB2.forEach(doc => {
-                    const data = doc.data();
-                    if (data.status !== 'cancelled' && data.status !== 'rejected') {
-                        activeBookings.add(`${data.day}_${data.time}`);
-                    }
-                });
+                // Fetch taken slots from the server (bookings are no longer publicly readable)
+                const takenResp = await fetch('/api/teacher-taken?teacherId=' + encodeURIComponent(teacherId));
+                if (!takenResp.ok) throw new Error('taken slots failed');
+                const takenData = await takenResp.json();
+                const activeBookings = new Set(takenData.taken || []);
 
                 const daysOrder = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
                 const daySlots = {};
@@ -3322,7 +3309,9 @@
                     createdAt: new Date().getTime()
                 };
 
-                await addDoc(collection(db, "landing_bookings"), bookingDoc);
+                const bookResp = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bookingDoc) });
+                if (bookResp.status === 409) { alert('عذراً، هذا الموعد تم حجزه للتو. اختر موعداً آخر.'); return; }
+                if (!bookResp.ok) throw new Error('book failed ' + bookResp.status);
                 alert('✅ تم إرسال طلب الحجز وإثبات الدفع بنجاح! سيتم مراجعة طلبك من قبل السوبر أدمن وتأكيد الموعد فوراً.');
                 
                 document.getElementById('landingBookingForm').reset();
@@ -3360,17 +3349,14 @@
 
             try {
                 // 1. Get landing bookings (to check pending/rejected status)
-                const q1 = query(collection(db, "landing_bookings"), where("parentPhone", "==", phone));
-                const snap1 = await getDocs(q1);
+                const lookupResp = await fetch('/api/booking-lookup?phone=' + encodeURIComponent(phone));
+                if (!lookupResp.ok) throw new Error('lookup failed ' + lookupResp.status);
+                const lookupData = await lookupResp.json();
+                const wrapSnap = (arr) => ({ empty: arr.length === 0, size: arr.length, docs: arr.map(x => ({ id: x.id, data: () => x })), forEach(cb) { this.docs.forEach(cb); } });
+                const snap1 = wrapSnap(lookupData.landing || []);
+                const snap2 = wrapSnap(lookupData.booked || []);
+                const snap3 = wrapSnap(lookupData.live || []);
 
-                // 2. Get confirmed classes from booked_classes
-                const q2 = query(collection(db, "booked_classes"), where("parentPhone", "==", phone));
-                const snap2 = await getDocs(q2);
-
-                // 3. Get all currently active live sessions for the online academy
-                const q3 = query(collection(db, "live_classes"), where("status", "==", "active"));
-                const snap3 = await getDocs(q3);
-                
                 // Map active live classes by teacherName or studentName
                 const activeLiveClasses = [];
                 snap3.forEach(docSnap => {
