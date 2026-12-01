@@ -1397,12 +1397,12 @@
         // قاعدة البيانات الثابتة لروابط ألعاب Vercel الستة المخصصة للسيستم
         const vercelGamesDatabase = {
             "لعبة مزرعة فوكسي": "https://impact-hub-farm.vercel.app/",
-            "لعبة تتبع الحروف": "https://letter-tracing-game.vercel.app/",
-            "لعبة بناء الكلمات ثلاثية الأبعاد": "https://3-d-word-builder-adventure.vercel.app/",
-            "لعبة البحث عن الحروف ثلاثية الأبعاد": "https://3-d-find-the-letter-adventure.vercel.app/",
-            "لعبة مغامرات مطابقة الأرقام": "https://3-d-number-matching-adventure.vercel.app/",
-            "لعبة مطابقة الذاكرة ثلاثية الأبعاد": "https://3-d-memory-match-adventure.vercel.app/",
-            "لعبة جمع الحروف والمغامرات": "https://game1-seven-lovat.vercel.app/"
+            "لعبة تتبع الحروف": "https://foxy-letter-tracing.vercel.app/",
+            "لعبة بناء الكلمات ثلاثية الأبعاد": "https://foxy-word-builder.vercel.app/",
+            "لعبة البحث عن الحروف ثلاثية الأبعاد": "https://foxy-find-the-letter.vercel.app/",
+            "لعبة مغامرات مطابقة الأرقام": "https://foxy-number-match.vercel.app/",
+            "لعبة مطابقة الذاكرة ثلاثية الأبعاد": "https://foxy-memory-match.vercel.app/",
+            "لعبة جمع الحروف والمغامرات": "https://foxy-letter-adventure.vercel.app/"
         };
 
         const toBase64 = file => new Promise((resolve, reject) => {
@@ -2850,7 +2850,7 @@
             document.getElementById('game-player-title').innerText = gameTitle;
             
             // سحب رابط اللعبة الفعلي المرفوع على Vercel من الـ Object
-            const gameUrl = vercelGamesDatabase[gameTitle] || "https://letter-tracing-game.vercel.app/";
+            const gameUrl = vercelGamesDatabase[gameTitle] || "https://foxy-letter-tracing.vercel.app/";
             document.getElementById('game-player-iframe').src = gameUrl; 
 
             if(assignmentId) {
