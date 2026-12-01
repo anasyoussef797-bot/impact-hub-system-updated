@@ -697,8 +697,9 @@
                 <div class="nav-item" onclick="switchTab('marketplace-tab', this)">
                     <span><i class="fa-solid fa-store"></i> <span data-i18n="nav_market">المتجر المركزي</span></span>
                 </div>
-                <div class="nav-item" onclick="switchTab('orders-tab', this)">
+                <div class="nav-item" onclick="switchTab('orders-tab', this)" style="display: flex; justify-content: space-between; align-items: center;">
                     <span><i class="fa-solid fa-truck-fast"></i> <span data-i18n="nav_orders">إدارة الطلبات</span></span>
+                    <span id="orders-notif-badge" style="background: var(--color-error); color: white; border-radius: 12px; padding: 2px 8px; font-size: 11px; font-weight: bold; display: none;">0</span>
                 </div>
                 <div class="nav-item" onclick="switchTab('landing-bookings-tab', this)" style="display: flex; justify-content: space-between; align-items: center;">
                     <span><i class="fa-solid fa-calendar-check"></i> <span style="font-weight: bold; color: var(--kid-pink);">حجوزات الحصص أونلاين</span></span>
@@ -1189,7 +1190,7 @@
                                 <span data-i18n="shipping_header">مركز إدارة الطلبات الموحد والخدمات اللوجستية</span>
                             </div>
                             <p style="font-size: 13px; color: var(--text-gray); margin: 0;" data-i18n="shipping_desc">
-                                متابعة وفصل طلبات المتجر العام الخارجي، طلبات الحضانات، وطلبات أولياء الأمور لتسهيل المراجعة والتسليم عبر نظام Axon Express.
+                                متابعة وفصل طلبات المتجر العام الخارجي، طلبات الحضانات، وطلبات أولياء الأمور لتسهيل المراجعة والتسليم.
                             </p>
                         </div>
                         <button class="btn-outline" onclick="window.fetchCentralOrders()" style="padding: 9px 18px; border-radius: 12px; border: 1.5px solid var(--border-color); background: var(--color-background); font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
@@ -1200,7 +1201,12 @@
 
                     <!-- الأزرار الفرعية لتقسيم الطلبات إلى 3 تابات واضحة -->
                     <div class="sub-tabs" style="margin-bottom: 20px; gap: 8px; border-bottom: 1.5px solid var(--border-color); padding-bottom: 14px;">
-                        <button type="button" class="sub-tab-btn active" id="subtab-btn-external" onclick="window.switchOrdersSubTab('external')">
+                        <button type="button" class="sub-tab-btn" id="subtab-btn-all" onclick="window.switchOrdersSubTab('all')">
+                            <i class="fa-solid fa-list-check" style="color: var(--primary-maroon, #7a2e3a); margin-left: 6px;"></i>
+                            <span>كل الطلبات</span>
+                            <span id="badge-count-all" style="background: var(--primary-maroon, #7a2e3a); color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-right: 6px; font-weight: 900;">0</span>
+                        </button>
+                        <button type="button" class="sub-tab-btn" id="subtab-btn-external" onclick="window.switchOrdersSubTab('external')">
                             <i class="fa-solid fa-store" style="color: var(--color-accent, #C1785A); margin-left: 6px;"></i>
                             <span>طلبات المتجر العام الخارجي</span>
                             <span id="badge-count-external" style="background: var(--color-accent, #C1785A); color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-right: 6px; font-weight: 900;">0</span>
@@ -1217,8 +1223,47 @@
                         </button>
                     </div>
 
+                    <!-- 0. كل الطلبات في قائمة واحدة -->
+                    <div id="subtab-content-all" class="orders-subtab-pane">
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; align-items:center;">
+                            <select id="all-orders-filter" onchange="window.renderAllOrders()" style="padding:8px 12px; border-radius:10px; border:1.5px solid var(--border-color); font-weight:800; font-size:13px;">
+                                <option value="all">كل المصادر</option>
+                                <option value="external">طلب خارجي فقط</option>
+                                <option value="nursery">من الحضانات فقط</option>
+                                <option value="parent">من أولياء الأمور فقط</option>
+                            </select>
+                            <select id="all-orders-status-filter" onchange="window.renderAllOrders()" style="padding:8px 12px; border-radius:10px; border:1.5px solid var(--border-color); font-weight:800; font-size:13px;">
+                                <option value="all">كل الحالات</option>
+                                <option value="pending">قيد المراجعة</option>
+                                <option value="processing">جاري التجهيز</option>
+                                <option value="approved">تم التأكيد</option>
+                                <option value="shipped">تم الشحن</option>
+                                <option value="delivered">تم التسليم</option>
+                                <option value="cancelled">ملغي</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="min-width: 120px;">رقم وتاريخ الطلب</th>
+                                        <th style="min-width: 120px;">المصدر</th>
+                                        <th style="min-width: 220px;">العميل والهاتف والعنوان</th>
+                                        <th style="min-width: 140px;">الحضانة</th>
+                                        <th style="min-width: 110px;">نوع الطلب</th>
+                                        <th style="min-width: 220px;">المنتج والكمية</th>
+                                        <th style="min-width: 150px;">الحالة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="all-orders-tbody">
+                                    <tr><td colspan="7" style="text-align: center; padding: 25px; color: var(--text-gray);">جاري جلب الطلبات... ⏳</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <!-- 1. تاب طلبات المتجر العام الخارجي (العملاء وزوار الموقع و Pinterest) -->
-                    <div id="subtab-content-external" class="orders-subtab-pane">
+                    <div id="subtab-content-external" class="orders-subtab-pane" style="display: none;">
                         <div style="background: rgba(193, 120, 90, 0.08); border: 1.5px solid rgba(193, 120, 90, 0.25); border-radius: 14px; padding: 12px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
                             <div style="font-size: 13.5px; font-weight: 800; color: #8A4426; display: flex; align-items: center; gap: 8px;">
                                 <i class="fa-solid fa-circle-info" style="font-size: 16px;"></i>
@@ -1970,7 +2015,7 @@
                 p_lbl_image: "صورة المنتج الحقيقية (ملف)",
                 btn_publish_market: "نشر بالماركت بليس الموحد",
                 shipping_header: "مركز إدارة ومتابعة الطلبات الموحد واللوجستيات",
-                shipping_desc: "متابعة وفصل طلبات المتجر العام الخارجي، طلبات الحضانات، وطلبات أولياء الأمور لتسهيل المراجعة والتسليم عبر نظام Axon Express.",
+                shipping_desc: "متابعة وفصل طلبات المتجر العام الخارجي، طلبات الحضانات، وطلبات أولياء الأمور لتسهيل المراجعة والتسليم.",
                 th_nursery_details: "تفاصيل الحضانة (للتوصيل)",
                 th_parent_student: "ولي الأمر / الطالب",
                 th_requested_prods: "المنتجات المطلوبة",
@@ -2000,7 +2045,7 @@
                 alert_faq_success: "✅ تم حفظ وتحديث قائمة الأسئلة بنجاح!",
                 alert_market_fill: "برجاء استيفاء بيانات المنتج والصورة!",
                 alert_market_success: "✅ تم نشر المنتج بالمتجر المركزي!",
-                alert_shipped_warn: "سيتم تحديث حالة الطلب إلى (تم الشحن) لتظهر لدى مديرة الحضانة. هل قمت بتسليم الطلب لـ Axon Express؟",
+                alert_shipped_warn: "سيتم تحديث حالة الطلب إلى (تم الشحن) لتظهر لدى مديرة الحضانة. هل قمت بتسليم الطلب لـ ؟",
                 alert_shipped_success: "🚚 تم تسجيل الشحنة بنجاح! تم إبلاغ مديرة الحضانة."
             },
             en: {
@@ -2113,8 +2158,8 @@
                 p_lbl_price: "Price (EGP)",
                 p_lbl_image: "Product cover photo",
                 btn_publish_market: "Publish to Central Marketplace",
-                shipping_header: "Logistics Dashboard (Ready for Axon Express Shipping)",
-                shipping_desc: "The orders below are verified for payment by local nursery managers. Delivered directly via Axon Express logistics network.",
+                shipping_header: "Logistics Dashboard ",
+                shipping_desc: "The orders below are verified for payment by local nursery managers.",
                 th_nursery_details: "Nursery Delivery Address",
                 th_parent_student: "Parent / Kid",
                 th_requested_prods: "Requested Goods",
@@ -2144,8 +2189,8 @@
                 alert_faq_success: "✅ FAQ list synchronized successfully!",
                 alert_market_fill: "Please select product title, price and image!",
                 alert_market_success: "✅ Product uploaded to Central Marketplace!",
-                alert_shipped_warn: "Verify handover to Axon Express shipping courier?",
-                alert_shipped_success: "🚚 Order dispatched with Axon Express courier! Status updated."
+                alert_shipped_warn: "Verify handover to  shipping courier?",
+                alert_shipped_success: "🚚 Order dispatched with  courier! Status updated."
             },
             fr: {
                 app_title: "Impact Hub Egypt - Super Admin Central",
@@ -2257,8 +2302,8 @@
                 p_lbl_price: "Prix (EGP)",
                 p_lbl_image: "Photo de couverture",
                 btn_publish_market: "Publier dans la Boutique Centrale",
-                shipping_header: "Logistique & Livraison (Prêt pour Axon Express)",
-                shipping_desc: "Les commandes ci-dessous sont validées et prêtes pour expédition directe via Axon Express.",
+                shipping_header: "Logistique & Livraison ",
+                shipping_desc: "Les commandes ci-dessous sont validées et prêtes pour expédition directe.",
                 th_nursery_details: "Adresse de livraison de la crèche",
                 th_parent_student: "Parent / Enfant",
                 th_requested_prods: "Articles demandés",
@@ -2288,8 +2333,8 @@
                 alert_faq_success: "✅ Liste des FAQ synchronisée !",
                 alert_market_fill: "Veuillez remplir le titre, le prix et l'image du produit !",
                 alert_market_success: "✅ Produit publié dans la boutique centrale !",
-                alert_shipped_warn: "Confirmer la remise du colis au transporteur Axon Express ?",
-                alert_shipped_success: "🚚 Commande expédiée avec Axon Express !"
+                alert_shipped_warn: "Confirmer la remise du colis au transporteur  ?",
+                alert_shipped_success: "🚚 Commande expédiée avec  !"
             },
             de: {
                 app_title: "Impact Hub Egypt - Zentraler Super-Admin",
@@ -2401,8 +2446,8 @@
                 p_lbl_price: "Preis (EGP)",
                 p_lbl_image: "Titelbild des Produkts",
                 btn_publish_market: "Auf dem zentralen Marktplatz veröffentlichen",
-                shipping_header: "Logistik & Versand (Bereit für Axon Express)",
-                shipping_desc: "Die unten stehenden Bestellungen wurden bezahlt und sind bereit für den Direktversand über Axon Express.",
+                shipping_header: "Logistik & Versand ",
+                shipping_desc: "Die unten stehenden Bestellungen wurden bezahlt und sind bereit für den Direktversand.",
                 th_nursery_details: "Versandadresse der Kita",
                 th_parent_student: "Elternteil / Kind",
                 th_requested_prods: "Bestellte Artikel",
@@ -2432,8 +2477,8 @@
                 alert_faq_success: "✅ FAQ-Liste erfolgreich synchronisiert!",
                 alert_market_fill: "Bitte geben Sie Titel, Preis und Bild des Produkts an!",
                 alert_market_success: "✅ Produkt auf dem zentralen Marktplatz veröffentlicht!",
-                alert_shipped_warn: "Übergabe an Axon Express Versanddienst bestätigen?",
-                alert_shipped_success: "🚚 Bestellung erfolgreich an Axon Express übergeben!"
+                alert_shipped_warn: "Übergabe an  Versanddienst bestätigen?",
+                alert_shipped_success: "🚚 Bestellung erfolgreich an  übergeben!"
             }
         };
 
@@ -4209,11 +4254,11 @@
 
         // ================== 6. مركز إدارة الطلبات والخدمات اللوجستية (المتجر الخارجي / الحضانات / أولياء الأمور) ==================
         
-        window.activeOrdersSubTab = localStorage.getItem('super_orders_subtab') || 'external';
+        window.activeOrdersSubTab = 'all';
 
         window.switchOrdersSubTab = (subTabKey) => {
             window.activeOrdersSubTab = subTabKey;
-            localStorage.setItem('super_orders_subtab', subTabKey);
+            
 
             // Update buttons active class
             document.querySelectorAll('.orders-subtab-pane').forEach(el => el.style.display = 'none');
@@ -4348,13 +4393,13 @@
                     let items = [];
                     if (data.items && Array.isArray(data.items) && data.items.length > 0) {
                         items = data.items.map(it => ({
-                            name: it.name || it.title || 'منتج',
+                            name: window.ihEsc(it.name || it.title || 'منتج'),
                             price: Number(it.price || it.unitPrice || 0),
                             quantity: Number(it.quantity || it.qty || 1)
                         }));
                     } else if (data.productTitle || data.itemTitle) {
                         items = [{
-                            name: data.productTitle || data.itemTitle,
+                            name: window.ihEsc(data.productTitle || data.itemTitle),
                             price: Number(data.itemPrice || data.unitPrice || data.price || 0),
                             quantity: Number(data.quantity || data.qty || 1)
                         }];
@@ -4368,15 +4413,15 @@
                         id: id,
                         collectionName: data.collectionName || 'orders',
                         orderId: data.orderId || data.orderNum || ('ORD-' + id.slice(0, 6).toUpperCase()),
-                        customerName: data.customerName || data.parentName || data.name || 'عميل المتجر',
-                        customerPhone: data.customerPhone || data.parentPhone || data.phone || '',
-                        customerAddress: data.customerAddress || data.address || '',
-                        customerNotes: data.customerNotes || data.notes || '',
-                        parentName: data.parentName || data.customerName || '',
-                        parentPhone: data.parentPhone || data.customerPhone || '',
-                        studentName: data.studentName || data.childName || data.kidName || '',
+                        customerName: window.ihEsc(data.customerName || data.parentName || data.name || 'عميل المتجر'),
+                        customerPhone: window.ihEsc(data.customerPhone || data.parentPhone || data.phone || ''),
+                        customerAddress: window.ihEsc(data.customerAddress || data.address || ''),
+                        customerNotes: window.ihEsc(data.customerNotes || data.notes || ''),
+                        parentName: window.ihEsc(data.parentName || data.customerName || ''),
+                        parentPhone: window.ihEsc(data.parentPhone || data.customerPhone || ''),
+                        studentName: window.ihEsc(data.studentName || data.childName || data.kidName || ''),
                         nurseryId: data.nurseryId || '',
-                        nurseryName: data.nurseryName || '',
+                        nurseryName: window.ihEsc(data.nurseryName || ''),
                         items: items,
                         totalPrice: finalTotal,
                         paymentMethod: data.paymentMethod || 'cash_on_delivery',
@@ -4436,6 +4481,7 @@
                 });
 
                 // Update counter badges
+                document.getElementById('badge-count-all').innerText = allOrders.length;
                 document.getElementById('badge-count-external').innerText = externalOrders.length;
                 document.getElementById('badge-count-nursery').innerText = nurseryOrders.length;
                 document.getElementById('badge-count-parent').innerText = parentOrders.length;
@@ -4506,7 +4552,7 @@
                                 <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>⏳ قيد المراجعة</option>
                                 <option value="processing" ${order.status === 'processing' ? 'selected' : ''}>📦 جاري التجهيز</option>
                                 <option value="approved" ${order.status === 'approved' ? 'selected' : ''}>📥 تم التأكيد</option>
-                                <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>🚚 تم الشحن (Axon)</option>
+                                <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>🚚 تم الشحن</option>
                                 <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>🎉 تم التسليم</option>
                                 <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>❌ ملغي</option>
                             </select>
@@ -4705,7 +4751,9 @@
                 }
 
                 // Restore active sub-tab view
-                window.switchOrdersSubTab(window.activeOrdersSubTab || 'external');
+                window.allOrdersCache = allOrders;
+                window.renderAllOrders();
+                window.switchOrdersSubTab(window.activeOrdersSubTab || 'all');
 
             } catch (err) {
                 console.error("Error fetching central orders:", err);
@@ -4789,131 +4837,114 @@
             modal.style.display = 'flex';
         };
 
-        window.markOrderAsShipped = async (orderId) => {
-            const currentLang = localStorage.getItem('selected_language') || 'ar';
-            const dict = superTranslations[currentLang] || superTranslations.ar;
-
-            if(!confirm(dict.alert_shipped_warn || "هل أنت متأكد من تغيير حالة الطلب إلى تم الشحن والتسليم؟")) return;
-
+        window.markOrderAsShipped = async (orderId, collectionName = 'orders') => {
+            if (!confirm("هل أنت متأكد من تغيير حالة الطلب إلى تم الشحن؟")) return;
             try {
-                // Fetch full order data first to map details
-                const orderDoc = await getDoc(doc(db, "orders", orderId));
-                if (!orderDoc.exists()) {
-                    alert("الطلب غير موجود في قاعدة البيانات.");
-                    return;
-                }
-                const orderData = orderDoc.data();
-
-                // 1. Fetch Nursery Details for Mapping
-                let nurseryName = "حضانة أجيال الغد";
-                let nurseryAddress = "الإسكندرية - جليم";
-                let nurseryPhone = "01000000000";
-
-                if (orderData.nurseryId && orderData.nurseryId !== "Ajyal_AlGhad_ID_001") {
-                    try {
-                        const nurseryDoc = await getDoc(doc(db, "nurseries", orderData.nurseryId));
-                        if (nurseryDoc.exists()) {
-                            const nd = nurseryDoc.data();
-                            nurseryName = nd.name || orderData.nurseryId;
-                            nurseryAddress = nd.address || "غير محدد";
-                            nurseryPhone = nd.phone || "غير محدد";
-                        } else {
-                            nurseryName = orderData.nurseryId;
-                        }
-                    } catch (e) {
-                        console.error("Error fetching nursery details:", e);
-                        nurseryName = orderData.nurseryId;
-                    }
-                }
-
-                // 2. Map Items & Total
-                let totalAmount = 0;
-                const lineItems = (orderData.items || []).map((item, index) => {
-                    totalAmount += (item.price || 0);
-                    return {
-                        id: index + 1,
-                        title: item.name || "منتج",
-                        price: (item.price || 0).toFixed(2),
-                        quantity: 1,
-                        name: item.name || "منتج"
-                    };
-                });
-
-                // 3. Formulate Shopify standard webhook payload
-                const shopifyPayload = {
-                    id: orderId,
-                    name: `#${orderId}`,
-                    email: "nursery@example.com",
-                    phone: nurseryPhone,
-                    total_price: totalAmount.toFixed(2),
-                    subtotal_price: totalAmount.toFixed(2),
-                    total_tax: "0.00",
-                    currency: "EGP",
-                    financial_status: "pending",
-                    fulfillment_status: null,
-                    line_items: lineItems,
-                    shipping_address: {
-                        first_name: nurseryName,
-                        last_name: "Nursery",
-                        address1: nurseryAddress,
-                        phone: nurseryPhone,
-                        city: "Alexandria",
-                        province: "",
-                        zip: "",
-                        country: "Egypt"
-                    },
-                    billing_address: {
-                        first_name: nurseryName,
-                        last_name: "Nursery",
-                        address1: nurseryAddress,
-                        phone: nurseryPhone,
-                        city: "Alexandria",
-                        province: "",
-                        zip: "",
-                        country: "Egypt"
-                    },
-                    customer: {
-                        first_name: nurseryName,
-                        last_name: "Nursery",
-                        email: "nursery@example.com",
-                        phone: nurseryPhone
-                    }
-                };
-
-                const rawBody = JSON.stringify(shopifyPayload);
-
-                const apiKey = "AXN_SK27DMK6EVBKX0RG";
-
-                // 5. Send POST request to our proxy endpoint to bypass CORS and ensure secure HMAC calculation
-                const response = await fetch("/api/ship-order", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        shopifyPayload: shopifyPayload,
-                        apiKey: apiKey
-                    })
-                });
-
-                if (!response.ok) {
-                    const errData = await response.json().catch(() => ({}));
-                    throw new Error(errData.error || `Proxy returned status code: ${response.status}`);
-                }
-
-                // 6. On success, update status in Firestore
-                await updateDoc(doc(db, "orders", orderId), {
-                    status: "shipped",
-                    shippedAt: new Date().getTime()
-                });
-
-                alert(dict.alert_shipped_success || "✅ تم تأكيد الشحن بنجاح!");
-                window.fetchCentralOrders();
+                await window.updateOrderStatus(orderId, 'shipped', collectionName);
             } catch (err) {
-                console.error("Error shipping order:", err);
-                alert("حدث خطأ أثناء تحديث حالة الطلب وإرساله لـ Axon Express. يرجى المحاولة مرة أخرى.");
+                console.error("Error updating order:", err);
+                alert("حدث خطأ أثناء تحديث حالة الطلب. يرجى المحاولة مرة أخرى.");
             }
         };
+
+        // ===== قائمة كل الطلبات + تنبيهات الطلبات الجديدة =====
+        window.ihEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        window.orderTsMs = (t) => typeof t === 'number' ? t : (t && t.seconds ? t.seconds * 1000 : (t && t.toMillis ? t.toMillis() : 0));
+        window.orderSourceKind = (ord) => {
+            const src = (ord.source || '').toLowerCase();
+            const type = (ord.orderType || '').toLowerCase();
+            const isExternal = src === 'marketplace_landing' || src === 'public_store' || src === 'external' || src === 'pinterest' ||
+                type === 'external_store' || type === 'marketplace' || type === 'store_order' ||
+                (ord.customerAddress && (!ord.nurseryId || ord.nurseryId === 'undefined')) ||
+                (!ord.nurseryId && !ord.parentId && !ord.studentName);
+            if (isExternal) return 'external';
+            const isParent = src === 'parent_app' || (ord.parentId || ord.studentName || (ord.parentName && ord.nurseryId));
+            const isNursery = type === 'nursery' || src === 'nursery_admin' || src === 'teacher_app' || ord.nurseryId;
+            if (isNursery && !(src === 'parent_app')) return 'nursery';
+            if (isParent) return 'parent';
+            return 'external';
+        };
+        window.renderAllOrders = () => {
+            const tb = document.getElementById('all-orders-tbody');
+            if (!tb) return;
+            const f = (document.getElementById('all-orders-filter') || {}).value || 'all';
+            const sf = (document.getElementById('all-orders-status-filter') || {}).value || 'all';
+            const statusLabels = { pending:'⏳ قيد المراجعة', processing:'📦 جاري التجهيز', approved:'📥 تم التأكيد', shipped:'🚚 تم الشحن', delivered:'🎉 تم التسليم', cancelled:'❌ ملغي' };
+            const typeLabels = { external:'متجر خارجي', nursery:'طلب حضانة', parent:'طلب ولي أمر' };
+            const rows = (window.allOrdersCache || []).filter(o => (f === 'all' || window.orderSourceKind(o) === f) && (sf === 'all' || o.status === sf));
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text-gray);">لا توجد طلبات.</td></tr>'; return; }
+            tb.innerHTML = rows.map(o => {
+                const kind = window.orderSourceKind(o);
+                const nName = o.nurseryName || ((allNurseriesDataMap[o.nurseryId] || {}).name ? window.ihEsc(allNurseriesDataMap[o.nurseryId].name) : '');
+                const tag = kind === 'external'
+                    ? '<span style="background:#C1785A; color:#fff; padding:3px 10px; border-radius:10px; font-size:12px; font-weight:900;">طلب خارجي</span>'
+                    : (kind === 'nursery'
+                        ? '<span style="background:#305669; color:#fff; padding:3px 10px; border-radius:10px; font-size:12px; font-weight:900;">من حضانة</span>'
+                        : '<span style="background:#059669; color:#fff; padding:3px 10px; border-radius:10px; font-size:12px; font-weight:900;">ولي أمر</span>');
+                const phone = o.customerPhone || o.parentPhone || '';
+                const phoneHtml = phone ? `<a href="tel:${phone}" style="color:var(--primary-maroon); font-weight:900; direction:ltr; display:inline-block;">📞 ${phone}</a>` : '<span style="color:var(--text-gray);">لا يوجد هاتف</span>';
+                const items = (o.items || []).map(it => `<div style="font-size:13px; font-weight:800; margin-bottom:3px;">• ${it.name} <span style="background:var(--color-background); border:1px solid var(--border-color); padding:1px 7px; border-radius:8px; font-size:11px; font-weight:900;">×${it.quantity || 1}</span></div>`).join('') || '<span style="color:var(--text-gray);">-</span>';
+                const qty = (o.items || []).reduce((a, it) => a + (Number(it.quantity) || 1), 0);
+                const addr = o.customerAddress || '';
+                const statusSel = `<select onchange="window.updateOrderStatus('${o.id}', this.value, '${o.collectionName}')" style="padding:7px 10px; border-radius:10px; border:1.5px solid var(--border-color); font-size:12px; font-weight:900; width:100%;">` +
+                    Object.keys(statusLabels).map(k => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${statusLabels[k]}</option>`).join('') + '</select>';
+                return `<tr>
+                    <td><strong>${o.orderId}</strong><div style="font-size:11px; color:var(--text-gray); margin-top:4px;">${window.formatOrderDate(o.timestamp)}</div></td>
+                    <td>${tag}</td>
+                    <td><strong>${o.customerName}</strong>${o.studentName ? `<div style="font-size:11px; color:var(--text-gray);">الطفل: ${o.studentName}</div>` : ''}<div style="margin-top:4px;">${phoneHtml}</div><div style="font-size:12px; color:var(--text-dark); margin-top:4px;">📍 ${addr || 'لا يوجد عنوان'}</div>${o.customerNotes ? `<div style="font-size:11.5px; color:var(--text-gray); margin-top:3px;">ملاحظة: ${o.customerNotes}</div>` : ''}</td>
+                    <td>${nName ? `<strong>${nName}</strong>` : '<span style="color:var(--text-gray);">-</span>'}</td>
+                    <td>${typeLabels[kind]}${o.orderType ? `<div style="font-size:11px; color:var(--text-gray);">${o.orderType}</div>` : ''}</td>
+                    <td>${items}<div style="margin-top:4px; font-size:12px; font-weight:900;">الكمية: ${qty} | الإجمالي: ${o.totalPrice} ج.م</div></td>
+                    <td>${statusSel}</td>
+                </tr>`;
+            }).join('');
+        };
+
+        window.markOrdersSeen = () => {
+            localStorage.setItem('super_orders_last_seen', String(Date.now()));
+            const b = document.getElementById('orders-notif-badge'); if (b) b.style.display = 'none';
+        };
+        window.setupOrderNotifications = () => {
+            if (window.__orderNotifOn) return; window.__orderNotifOn = true;
+            const first = { orders: true, store_orders: true };
+            const counts = { orders: 0, store_orders: 0 };
+            const seen = Number(localStorage.getItem('super_orders_last_seen') || 0);
+            const updateBadge = () => {
+                const n = counts.orders + counts.store_orders;
+                const b = document.getElementById('orders-notif-badge');
+                if (b) { b.innerText = n; b.style.display = n > 0 ? 'inline-block' : 'none'; }
+            };
+            ['orders', 'store_orders'].forEach(cn => {
+                onSnapshot(collection(db, cn), (snap) => {
+                    if (first[cn]) {
+                        first[cn] = false;
+                        if (seen) snap.forEach(d => { if (window.orderTsMs((d.data() || {}).timestamp || (d.data() || {}).createdAt) > seen) counts[cn]++; });
+                        updateBadge();
+                        return;
+                    }
+                    snap.docChanges().forEach(ch => {
+                        if (ch.type !== 'added') return;
+                        const d = ch.doc.data() || {};
+                        const o = { customerAddress: d.customerAddress || d.address, nurseryId: d.nurseryId, parentId: d.parentId, studentName: d.studentName, source: d.source, orderType: d.orderType, parentName: d.parentName };
+                        const kind = window.orderSourceKind(o);
+                        const nm = d.nurseryName || (allNurseriesDataMap[d.nurseryId] || {}).name || '';
+                        const who = d.customerName || d.parentName || d.name || 'عميل';
+                        const its = Array.isArray(d.items) ? d.items : [];
+                        const qty = its.length ? its.reduce((a, it) => a + (Number(it.quantity || it.qty) || 1), 0) : (Number(d.quantity || d.qty) || 1);
+                        const prod = its.length ? (its[0].name || its[0].title || 'منتج') + (its.length > 1 ? ' +' + (its.length - 1) : '') : (d.productTitle || d.itemTitle || 'منتج');
+                        const head = kind === 'external' ? 'طلب خارجي جديد' : (nm ? 'طلب جديد من ' + nm : 'طلب جديد');
+                        const text = head + ' - ' + who + (d.customerPhone || d.parentPhone || d.phone ? ' (' + (d.customerPhone || d.parentPhone || d.phone) + ')' : '') + ' - ' + prod + ' ×' + qty;
+                        window.playNotificationChime();
+                        window.showNotificationToast('🛒 ' + window.ihEsc(text));
+                        try { if ('Notification' in window && Notification.permission === 'granted') new Notification('طلب جديد - Impact Hub', { body: text }); } catch (e) {}
+                        const tab = document.getElementById('orders-tab');
+                        if (tab && tab.classList.contains('active')) { window.fetchCentralOrders(); }
+                        else { counts[cn]++; updateBadge(); }
+                    });
+                }, (err) => console.warn('orders listener', cn, err && err.code));
+            });
+        };
+        onAuthStateChanged(ihAuth, (u) => { if (u) window.setupOrderNotifications(); });
 
         window.switchTab = (tabId, element) => {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -4928,7 +4959,7 @@
             if(tabId === 'global-broadcast-tab') window.fetchGlobalNetworkFeed();
             if(tabId === 'landing-bookings-tab') window.fetchLandingBookings();
             if(tabId === 'marketplace-tab') window.fetchCentralProducts();
-            if(tabId === 'orders-tab') window.fetchCentralOrders();
+            if(tabId === 'orders-tab') { window.fetchCentralOrders(); window.markOrdersSeen(); try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
             if(tabId === 'super-support-tab') window.loadSuperSupportCenter();
             if(tabId === 'network-meeting-tab') window.syncNetworkMeetingTab();
             
