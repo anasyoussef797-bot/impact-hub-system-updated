@@ -2865,6 +2865,8 @@
         };
 
         // ===== شهادات ألعاب فوكسي -> نشر في يوميات (التايم لاين) =====
+        // متوقف مؤقتاً: التايم لاين يظهر لكل أولياء أمور الحضانة والمعلمات، في انتظار تأكيد يوسف على الجمهور.
+        const FOXY_CERT_PUBLISHING = false;
         window.addEventListener('message', async (ev) => {
             const d = ev.data;
             if (!d || d.type !== 'foxy-certificate') return;
@@ -2872,11 +2874,17 @@
             if (!frame || ev.source !== frame.contentWindow) return;
             const reply = (ok, msg) => { try { ev.source.postMessage({ type: 'foxy-certificate-result', ok: ok, msg: msg }, '*'); } catch (e) {} };
             try {
+                if (!FOXY_CERT_PUBLISHING) {
+                    reply(false, 'النشر في اليوميات متوقف مؤقتاً. احفظ الشهادة بزرار "حفظ الشهادة"');
+                    return;
+                }
                 const img = String(d.image || '');
                 if (img.indexOf('data:image/jpeg;base64,') !== 0 || img.length > 700000) { reply(false, 'الصورة غير صالحة'); return; }
                 const activeParentId = window.myParentId || myParentId || localStorage.getItem('parent_id') || "parent_yassin";
                 const kid = String(d.childName || '').slice(0, 24);
-                const caption = String(d.caption || '🏆 شهادة إنجاز من ألعاب فوكسي').slice(0, 300) + (kid ? ' — ' + kid : '');
+                const caption = String(d.caption || '🏆 شهادة إنجاز من ألعاب فوكسي').slice(0, 300) + (kid ? ' - ' + kid : '');
+                const sure = window.confirm('نشر شهادة' + (kid ? ' "' + kid + '"' : ' الطفل') + ' في التايم لاين؟\nالمنشور هيظهر لكل أولياء أمور الحضانة والمعلمات.');
+                if (!sure) { reply(false, 'اتلغى النشر'); return; }
                 await addDoc(collection(db, "nursery_posts"), {
                     nurseryId: myNurseryId,
                     authorName: myParentName || "ولي أمر",
