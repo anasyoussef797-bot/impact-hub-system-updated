@@ -274,6 +274,9 @@
         .game-card:hover { border-color: var(--primary-maroon); transform: translateY(-2px); box-shadow: var(--shadow-md); }
         .game-icon { width: 50px; height: 50px; border-radius: 16px; display: flex; justify-content: center; align-items: center; font-size: 24px; color: white; margin: 0 auto 12px; background: var(--primary-maroon); box-shadow: 0 4px 10px rgba(0,0,0,0.08); }
         .game-title { font-size: 13px; font-weight: 800; color: var(--text-dark); }
+        .game-card-featured { grid-column: 1 / -1; border: 2.5px solid #FF8A3D; background: linear-gradient(135deg, #FFF4EA, #FFE8D6); }
+        .game-card-featured:hover { border-color: #E2571E; }
+        .game-subtitle { font-size: 11px; color: #B3541E; margin-top: 4px; font-weight: 700; }
         
         .assignment-card { background: var(--color-warning-soft); border: 1.5px solid var(--color-warning-soft); border-right: 5px solid var(--warning-yellow); padding: 14px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm); }
 
@@ -660,6 +663,11 @@
 
                     <h4 style="font-size:14px; margin-top:20px; margin-bottom:10px; color:var(--text-dark);" data-i18n="library_games"><i class="fa-solid fa-book-open"></i> مكتبة ألعاب إمباكت هب المعتمدة (Vercel Live):</h4>
                     <div class="games-grid">
+                        <div class="game-card game-card-featured" onclick="window.playGame('لعبة مزرعة فوكسي')">
+                            <div class="game-icon" style="background: linear-gradient(135deg, #FF8A3D, #E2571E);"><i class="fa-solid fa-paw"></i></div>
+                            <div class="game-title" data-i18n="game_farm">مزرعة فوكسي</div>
+                            <div class="game-subtitle" data-i18n="game_farm_sub">اللعبة الأساسية 🦊</div>
+                        </div>
                         <div class="game-card" onclick="window.playGame('لعبة تتبع الحروف')">
                             <div class="game-icon" style="background: var(--color-primary);"><i class="fa-solid fa-pen-nib"></i></div>
                             <div class="game-title" data-i18n="game_trace">تتبع الحروف</div>
@@ -1044,6 +1052,8 @@
                 game_match: "مطابقة الأرقام 3D",
                 game_memory: "مطابقة الذاكرة 3D",
                 game_collect: "جمع الحروف والمغامرات",
+                game_farm: "مزرعة فوكسي",
+                game_farm_sub: "اللعبة الأساسية 🦊",
                 game_player_title: "اللعبة",
                 support_center: "مركز الدعم والمراسلة 💬",
                 chat_placeholder: "اكتب رسالتك...",
@@ -1127,6 +1137,8 @@
                 game_match: "Number Match 3D",
                 game_memory: "Memory Match 3D",
                 game_collect: "Letter Collection Adventures",
+                game_farm: "Foxy Farm",
+                game_farm_sub: "The Main Game 🦊",
                 game_player_title: "Game Player",
                 support_center: "Support & Messaging Center 💬",
                 chat_placeholder: "Type your message...",
@@ -1210,6 +1222,8 @@
                 game_match: "Match de Nombres 3D",
                 game_memory: "Match de Mémoire 3D",
                 game_collect: "Aventures de Collecte de Lettres",
+                game_farm: "Ferme Foxy",
+                game_farm_sub: "Le Jeu Principal 🦊",
                 game_player_title: "Lecteur de Jeu",
                 support_center: "Centre de Support & Messagerie 💬",
                 chat_placeholder: "Écrivez votre message...",
@@ -1282,6 +1296,8 @@
                 game_match: "Zahlenzuordnung 3D",
                 game_memory: "Gedächtnisspiel 3D",
                 game_collect: "Buchstabensammel-Abenteuer",
+                game_farm: "Foxy Bauernhof",
+                game_farm_sub: "Das Hauptspiel 🦊",
                 game_player_title: "Spieler",
                 support_center: "Support- & Nachrichtencenter 💬",
                 chat_placeholder: "Schreiben Sie Ihre Nachricht...",
@@ -1380,6 +1396,7 @@
 
         // قاعدة البيانات الثابتة لروابط ألعاب Vercel الستة المخصصة للسيستم
         const vercelGamesDatabase = {
+            "لعبة مزرعة فوكسي": "https://impact-hub-farm.vercel.app/",
             "لعبة تتبع الحروف": "https://letter-tracing-game.vercel.app/",
             "لعبة بناء الكلمات ثلاثية الأبعاد": "https://3-d-word-builder-adventure.vercel.app/",
             "لعبة البحث عن الحروف ثلاثية الأبعاد": "https://3-d-find-the-letter-adventure.vercel.app/",
