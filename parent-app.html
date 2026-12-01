@@ -2864,6 +2864,38 @@
             document.getElementById('game-player-iframe').src = "";
         };
 
+        // ===== شهادات ألعاب فوكسي -> نشر في يوميات (التايم لاين) =====
+        window.addEventListener('message', async (ev) => {
+            const d = ev.data;
+            if (!d || d.type !== 'foxy-certificate') return;
+            const frame = document.getElementById('game-player-iframe');
+            if (!frame || ev.source !== frame.contentWindow) return;
+            const reply = (ok, msg) => { try { ev.source.postMessage({ type: 'foxy-certificate-result', ok: ok, msg: msg }, '*'); } catch (e) {} };
+            try {
+                const img = String(d.image || '');
+                if (img.indexOf('data:image/jpeg;base64,') !== 0 || img.length > 700000) { reply(false, 'الصورة غير صالحة'); return; }
+                const activeParentId = window.myParentId || myParentId || localStorage.getItem('parent_id') || "parent_yassin";
+                const kid = String(d.childName || '').slice(0, 24);
+                const caption = String(d.caption || '🏆 شهادة إنجاز من ألعاب فوكسي').slice(0, 300) + (kid ? ' — ' + kid : '');
+                await addDoc(collection(db, "nursery_posts"), {
+                    nurseryId: myNurseryId,
+                    authorName: myParentName || "ولي أمر",
+                    authorId: activeParentId,
+                    body: caption,
+                    image: img,
+                    youtubeUrl: '',
+                    timestamp: new Date().getTime(),
+                    likes: [],
+                    comments: []
+                });
+                reply(true);
+                if (typeof window.fetchTimelineFeed === 'function') { try { window.fetchTimelineFeed(); } catch (e) {} }
+            } catch (err) {
+                console.error(err);
+                reply(false, 'ماقدرناش ننشر دلوقتي');
+            }
+        });
+
         // ================== 6. Auth والتابات ودعم المزامنة للكاميرات ==================
         window.doLogin = async () => {
             const currentLang = localStorage.getItem('selected_language') || 'ar';
