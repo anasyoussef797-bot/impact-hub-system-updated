@@ -1012,7 +1012,7 @@
         };
         window.ihAuthErr = (err) => (err && (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email')) ? 'bad' : (err && err.code === 'ih/role-mismatch') ? 'role' : 'other';
 
-        const myNurseryId = "Ajyal_AlGhad_ID_001";
+        let myNurseryId = localStorage.getItem('parent_nurseryId') || "Ajyal_AlGhad_ID_001";
         let myParentId = localStorage.getItem('parent_id') || "";
         let myParentName = localStorage.getItem('parent_display_name') || "";
 
@@ -2866,7 +2866,7 @@
 
         // ===== شهادات ألعاب فوكسي -> نشر في يوميات (التايم لاين) =====
         // متوقف مؤقتاً: التايم لاين يظهر لكل أولياء أمور الحضانة والمعلمات، في انتظار تأكيد يوسف على الجمهور.
-        const FOXY_CERT_PUBLISHING = false;
+        const FOXY_CERT_PUBLISHING = true;
         window.addEventListener('message', async (ev) => {
             const d = ev.data;
             if (!d || d.type !== 'foxy-certificate') return;
@@ -2934,6 +2934,7 @@
                     localStorage.setItem('parent_nurseryId', userData.nurseryId || "");
                     
                     window.myParentId = userDoc.id;
+                    if (userData.nurseryId) myNurseryId = userData.nurseryId;
                     myParentName = userData.name || "ولي أمر";
                     
                     // تحديث الاسم في واجهة التطبيق والملف الشخصي
@@ -2959,6 +2960,7 @@
             }
 
             myParentId = window.myParentId;
+            myNurseryId = localStorage.getItem('parent_nurseryId') || myNurseryId;
 
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('main-app').style.display = 'flex';
@@ -3242,6 +3244,7 @@
             }
             window.myParentId = window.ihAuth.currentUser ? (localStorage.getItem('parent_id') || "") : "";
             myParentId = window.myParentId;
+            myNurseryId = localStorage.getItem('parent_nurseryId') || myNurseryId;
 
             if (!myParentId) {
                 // Show login screen, hide main-app
