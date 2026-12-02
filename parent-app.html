@@ -2883,8 +2883,6 @@
                 const activeParentId = window.myParentId || myParentId || localStorage.getItem('parent_id') || "parent_yassin";
                 const kid = String(d.childName || '').slice(0, 24);
                 const caption = String(d.caption || '🏆 شهادة إنجاز من ألعاب فوكسي').slice(0, 300) + (kid ? ' - ' + kid : '');
-                const sure = window.confirm('نشر شهادة' + (kid ? ' "' + kid + '"' : ' الطفل') + ' في التايم لاين؟\nالمنشور هيظهر لكل أولياء أمور الحضانة والمعلمات.');
-                if (!sure) { reply(false, 'اتلغى النشر'); return; }
                 await addDoc(collection(db, "nursery_posts"), {
                     nurseryId: myNurseryId,
                     authorName: myParentName || "ولي أمر",
