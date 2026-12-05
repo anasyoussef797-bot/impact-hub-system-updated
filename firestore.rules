@@ -1,4 +1,14 @@
 rules_version = '2';
+// NOTE (2026-12-05): The deployed rules could not be exported from the Firebase console.
+// This file was aligned to the OBSERVED DEPLOYED BEHAVIOUR on 2026-12-05:
+//   - signed-out read of booked_classes: denied; signed-out create in booked_classes: denied
+//   - signed-out read of live_classes: denied
+//   - signed-out read of teacher_availability: allowed (left as is)
+// It is NOT byte-identical to the deployed ruleset. Replace this file with a real export
+// from the Firebase CLI before treating it as the source of truth.
+// Reason for the change: the previous version allowed anyone to read booked_classes, so an
+// accidental redeploy would have published real families' booking data.
+
 service cloud.firestore {
   match /databases/{database}/documents {
     
@@ -127,15 +137,12 @@ service cloud.firestore {
     // ==========================================
     
     match /booked_classes/{classId} {
-      allow read: if true;
-      allow create, update: if isMap(request.resource.data);
-      allow delete: if true;
+      // كل عمليات الحجز تتطلب تسجيل الدخول. بدون ذلك يمكن لأي زائر قراءة حجوزات كل الأسر.
+      allow read, create, update, delete: if request.auth != null;
     }
     
     match /live_classes/{classId} {
-      allow read: if true;
-      allow create, update: if isMap(request.resource.data);
-      allow delete: if true;
+      allow read, create, update, delete: if request.auth != null;
     }
     
     match /teacher_availability/{slotId} {
