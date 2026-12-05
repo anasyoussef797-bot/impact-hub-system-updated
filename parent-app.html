@@ -2934,7 +2934,11 @@
             document.getElementById('game-player-title').innerText = gameTitle;
             
             // سحب رابط اللعبة الفعلي المرفوع على Vercel من الـ Object
-            const gameUrl = vercelGamesDatabase[gameTitle] || "https://foxy-letter-tracing.vercel.app/";
+            let gameUrl = vercelGamesDatabase[gameTitle] || "https://foxy-letter-tracing.vercel.app/";
+            try {
+                const kidName = localStorage.getItem('my_kid_name') || '';
+                if (kidName) gameUrl += (gameUrl.indexOf('?') >= 0 ? '&' : '?') + 'kid=' + encodeURIComponent(kidName);
+            } catch (e) {}
             document.getElementById('game-player-iframe').src = gameUrl; 
 
             if(assignmentId) {
